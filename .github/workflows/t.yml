@@ -1,0 +1,15 @@
+name: procd test
+on: push
+permissions: {contents: read}
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy: {fail-fast: false, matrix: {v: [x86-64-23.05.5, x86-64-24.10.0]}}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          docker run -d --name o --privileged -v $PWD/t:/t openwrt/rootfs:${{ matrix.v }} /sbin/init
+          sleep 12
+          docker exec o sh -c '. /etc/openwrt_release; echo $DISTRIB_DESCRIPTION; pgrep -l procd; pgrep -l ubusd; cp /t/agent.sh /usr/sbin/openwisp-config; chmod +x /usr/sbin/openwisp-config; cp /t/openwisp.config /etc/config/openwisp; mkdir -p /var/lock'
+          for a in "master.init 12 stop" "pr.init 12 stop" "pr.init 12 upgrade" "pr.init 40 stop"; do docker exec o sh /t/run.sh $a; done
